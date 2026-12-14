@@ -77,6 +77,12 @@ overlay is additive; the base template stays authoritative for structure. Concre
   load `standards/`, the register, or `state/`. Anything a stage must consider from those
   goes into the brief; the sys-eng stage contracts are already worded that way — keep
   them so.
+- **The runner enforces the stage contract.** It refuses to run a stage that has no
+  `CONTEXT.md`, and rejects a reply that lacks any `##` heading listed in the code block
+  under the contract's `## Output Schema`. Write each new contract with that block: list
+  the always-required headings literally, use `[placeholders]` for variable ones, and
+  start an optional section's body with `[Optional`. Without the block, only empty,
+  refused and cut-off replies are caught.
 
 The overlay is designed around the sys-eng template but works with the generic one:
 the source-development pair (`03-implementation`/`04-validation`) simply lives under

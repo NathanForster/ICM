@@ -4,6 +4,18 @@ Notable changes to the ICM templates library. Generated project instances should
 record the template version they were created from (see
 `Templates/AI_PROJECT_CREATION_INSTRUCTIONS.md`).
 
+## 2026-12
+
+- **Runner rejects unusable replies** (`advanced-options/.icm-runner.py`) — it used to save
+  whatever came back and report the stage complete, so a cut-off, refused, empty or
+  off-topic reply replaced a good output unnoticed. It now checks the stop reason, the
+  `##` sections listed in the contract's `## Output Schema` code block, and that the reply
+  mentions the requirement named by `--input`. On failure it exits with code 1 and leaves
+  the earlier output file unchanged, so the `run_*.sh` scripts stop there.
+- **Runner requires a stage contract** — a stage folder with no `CONTEXT.md` is now an
+  error; before, the model was called without any contract. Instances that copied the
+  runner should re-copy it and make sure every stage folder has a contract.
+
 ## 2026-08
 
 - **Runner context bug fixed** (`advanced-options/.icm-runner.py`) — Layer 0/1 were read

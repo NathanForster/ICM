@@ -43,7 +43,10 @@ this one under `.ai/`. See [README.md](README.md).
   `--input` is always Layer 4. `run_source_dev.sh` matches briefs on the exact REQ ID
   (`_` after the ID). A pre-2026-08 instance that copied the runner should re-copy it
   (and `run_source_dev.sh`, `check_requirements.py`, `CLAUDE.md`) — the old version
-  silently dropped Layers 0/1 in nested layouts.
+  silently dropped Layers 0/1 in nested layouts. Since 2026-12 the runner also refuses a
+  stage without a contract and rejects unusable replies (cut off, refused, empty, or
+  missing a section from the contract's `## Output Schema`), keeping the earlier output;
+  instances copied before then should re-copy it.
 - **`.gitignore` before the first commit:** the instructions, both templates' Version
   Control sections, the Templates and top-level READMEs, and the deck (Getting Started
   step 5; Organizational Memory code block) all give the same sequence — `git init` →

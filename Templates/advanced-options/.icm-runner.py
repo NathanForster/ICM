@@ -45,6 +45,15 @@ EXAMPLES
 --------
     python .icm-runner.py source-development/workflows 03-implementation
     python .icm-runner.py data-pipeline/workflows      01-ingest
+
+FAILURES
+--------
+The run exits with code 1, and leaves any existing output file untouched, when:
+
+- the stage folder has no contract (``CONTEXT.md``), or there is nothing to send;
+- the reply is empty, refused, or cut off;
+- the reply lacks a ``##`` section listed in the contract's ``## Output Schema``
+  code block, or never mentions the requirement its ``--input`` brief is for.
 """
 import os
 import re
@@ -209,6 +218,61 @@ def _chunk_file_by_tokens(
 
 
 # ---------------------------------------------------------------------------
+# Reply checks
+# ---------------------------------------------------------------------------
+
+class StageError(Exception):
+    """The stage could not be completed; no output was written."""
+
+
+def _check_reply(text: str, stop_reason, finished: tuple) -> str:
+    """Return *text* if the model finished normally, else raise StageError."""
+    if stop_reason in ("max_tokens", "length"):
+        raise StageError("the reply was cut off at the output token limit. "
+                         "Raise LLM_MAX_TOKENS or shorten the input.")
+    if stop_reason in ("refusal", "content_filter"):
+        raise StageError("the model declined the request.")
+    if stop_reason not in finished:
+        raise StageError(f"the model stopped early (reason: {stop_reason}).")
+    if not (text or "").strip():
+        raise StageError("the model returned an empty reply.")
+    return text
+
+
+def _required_sections(contract: str) -> list:
+    """Return the fixed ``##`` headings in the contract's output schema.
+
+    They are read from the code block under ``## Output Schema``. A trailing
+    note in parentheses is dropped. Headings that hold a placeholder
+    (``[Title]``, ``<name>``, ``NN``) and sections whose body starts with
+    ``[Optional`` are skipped. A contract without such a block yields ``[]``.
+    """
+    m = re.search(r"^## Output Schema.*?^```[^\n]*\n(.*?)^```", contract, re.S | re.M)
+    if not m:
+        return []
+    sections = []
+    for heading, body in re.findall(r"^(## [^\n]+)\n(.*?)(?=^## |\Z)", m.group(1), re.S | re.M):
+        heading = heading.split("(")[0].strip()
+        if not re.search(r"\bNN\b|[\[<{]", heading) and not body.strip().startswith("[Optional"):
+            sections.append(heading)
+    return sections
+
+
+def _check_contract(result: str, contract: str, named_inputs) -> None:
+    """Raise StageError if *result* does not satisfy the stage contract."""
+    missing = [h for h in _required_sections(contract)
+               if not re.search(rf"^{re.escape(h)}(?!\w)", result, re.M | re.I)]
+    if missing:
+        start = " ".join(result.split())[:200]
+        raise StageError(f"the reply is missing required sections: {', '.join(missing)}.\n"
+                         f"  Reply began: {start}")
+    for fname in named_inputs or []:
+        m = re.search(r"req[-_]?0*(\d+)", fname, re.I)
+        if m and not re.search(rf"req[-_ ]?0*{m.group(1)}(?!\d)", result, re.I):
+            raise StageError(f"the reply never mentions REQ-{m.group(1)}.")
+
+
+# ---------------------------------------------------------------------------
 # LLM request dispatcher
 # ---------------------------------------------------------------------------
 
@@ -235,7 +299,7 @@ def _send_request(
 
     Returns the sentinel ``"__TRIGGER_SPLIT_FALLBACK__"`` when the input
     exceeds the model's context window so the caller can retry with chunked
-    input.
+    input. Raises :class:`StageError` when the reply is unusable.
 
     Args:
         provider:      ``"anthropic"`` or ``"openai"``.
@@ -257,11 +321,9 @@ def _send_request(
                 system=system_prompt,
                 messages=[{"role": "user", "content": user_prompt}],
             )
-            # Skip any leading thinking blocks; return the text content
-            for block in response.content:
-                if block.type == "text":
-                    return block.text
-            return ""
+            # Skip any thinking blocks; keep the text content
+            text = "".join(b.text for b in response.content if b.type == "text")
+            stop, finished = response.stop_reason, ("end_turn", "stop_sequence")
 
         else:  # openai
             response = client.chat.completions.create(
@@ -272,13 +334,16 @@ def _send_request(
                 ],
                 temperature=temperature,
             )
-            return response.choices[0].message.content
+            text = response.choices[0].message.content
+            stop, finished = response.choices[0].finish_reason, ("stop",)
 
     except Exception as exc:
         if any(kw in str(exc).lower() for kw in _TOKEN_ERROR_KEYWORDS):
             print("\n[ICM CHUNKER TRIGGERED] Input exceeds context window — switching to chunked mode.")
             return "__TRIGGER_SPLIT_FALLBACK__"
         raise
+
+    return _check_reply(text, stop, finished)
 
 
 # ---------------------------------------------------------------------------
@@ -321,8 +386,9 @@ def execute_icm_stage(
     up the filesystem.
 
     The assembled system prompt (layers 0–2) and user prompt (layers 3–4)
-    are sent to the active LLM.  The response is written to
-    ``<stage_folder>/output_<stage_folder_name>.md``.
+    are sent to the active LLM.  The response is checked against the stage
+    contract, then written to ``<stage_folder>/output_<stage_folder_name>.md``.
+    An unusable response raises :class:`StageError` and writes nothing.
 
     When the input exceeds the model's context window the runner automatically
     chunks the largest ``.txt`` input file and consolidates the results.
@@ -341,7 +407,6 @@ def execute_icm_stage(
                             additional Layer 4 artifacts from anywhere — e.g. the
                             previous stage's ``output_*.md``.
     """
-    provider, client, model = _detect_provider()
     stage_path = os.path.join(workspace_root, stage_folder_name)
 
     if not os.path.isdir(stage_path):
@@ -402,7 +467,10 @@ def execute_icm_stage(
                 parts.append(f"### LAYER 1a: LOCAL CONTEXT ({rel}/{label})\n{txt}")
 
     l2 = _read(os.path.join(stage_path, "CONTEXT.md"))
-    if l2: parts.append(f"### LAYER 2: ACTIVE STAGE CONTRACT (stage CONTEXT.md)\n{l2}")
+    if not l2:
+        raise StageError(f"no stage contract: {os.path.join(stage_path, 'CONTEXT.md')} "
+                         "is missing or empty.")
+    parts.append(f"### LAYER 2: ACTIVE STAGE CONTRACT (stage CONTEXT.md)\n{l2}")
     print(f"[ICM] Context  : {len(parts)} layer(s) loaded from {root}")
     system_prompt = "\n\n".join(parts)
 
@@ -438,6 +506,8 @@ def execute_icm_stage(
         rel = os.path.relpath(os.path.abspath(apath), root).replace(os.sep, "/")
         layer_4 += f"\n\n--- LAYER 4: WORKING ARTIFACT ({rel}) ---\n{content}"
     n_l4 = layer_4.count("--- LAYER 4:")
+    if not layer_3 and not layer_4:
+        raise StageError(f"no input, artifact or reference files with content in {stage_path}.")
     print(f"[ICM] Inputs   : {n_l4} artifact(s) loaded"
           + (" (explicit selection)" if only_inputs is not None
              else " (all input/artifact files in stage folder)"))
@@ -448,6 +518,8 @@ def execute_icm_stage(
         f"\n{layer_3}\n{layer_4}"
     )
 
+    # Everything local is checked by now; only then is the provider contacted.
+    provider, client, model = _detect_provider()
     result      = _send_request(provider, client, model, system_prompt, user_prompt)
     output_path = os.path.join(stage_path, f"output_{stage_folder_name}.md")
 
@@ -466,20 +538,23 @@ def execute_icm_stage(
             sys.exit(1)
 
         chunks_dir = os.path.join(stage_path, "_temporary_chunks")
-        _chunk_file_by_tokens(large_input, chunks_dir)
+        try:
+            _chunk_file_by_tokens(large_input, chunks_dir)
+            parts_out = []
+            for chunk_file in sorted(os.listdir(chunks_dir)):
+                with open(os.path.join(chunks_dir, chunk_file), encoding="utf-8") as fh:
+                    sub_prompt = f"Processing chunk — output ONLY the artifact fragment.\nData:\n{fh.read()}"
+                part = _send_request(provider, client, model, system_prompt, sub_prompt)
+                if part == "__TRIGGER_SPLIT_FALLBACK__":
+                    raise StageError("the input exceeds the context window even in chunks.")
+                parts_out.append(part)
+        finally:
+            shutil.rmtree(chunks_dir, ignore_errors=True)
+        result = "\n\n---\n\n".join(parts_out)
 
-        parts_out = []
-        for chunk_file in sorted(os.listdir(chunks_dir)):
-            with open(os.path.join(chunks_dir, chunk_file), encoding="utf-8") as fh:
-                sub_prompt = f"Processing chunk — output ONLY the artifact fragment.\nData:\n{fh.read()}"
-            parts_out.append(_send_request(provider, client, model, system_prompt, sub_prompt))
-
-        shutil.rmtree(chunks_dir)
-        with open(output_path, "w", encoding="utf-8") as fh:
-            fh.write("\n\n---\n\n".join(parts_out))
-    else:
-        with open(output_path, "w", encoding="utf-8") as fh:
-            fh.write(result)
+    _check_contract(result, l2, only_inputs)
+    with open(output_path, "w", encoding="utf-8") as fh:
+        fh.write(result)
 
     print(f"[ICM] Output   : {output_path}")
     print(f"[ICM] Stage {stage_folder_name} complete.\n")
@@ -527,4 +602,9 @@ if __name__ == "__main__":
             print(f"ERROR: unrecognised argument: {argv[i]}")
             _usage()
             sys.exit(1)
-    execute_icm_stage(ws, stage, only_inputs=only, extra_artifacts=extra)
+    try:
+        execute_icm_stage(ws, stage, only_inputs=only, extra_artifacts=extra)
+    except StageError as exc:
+        print(f"ERROR: stage not completed: {exc}", file=sys.stderr)
+        print("  No output was written; any earlier output file is unchanged.", file=sys.stderr)
+        sys.exit(1)
