@@ -47,6 +47,11 @@ this one under `.ai/`. See [README.md](README.md).
   stage without a contract and rejects unusable replies (cut off, refused, empty, or
   missing a section from the contract's `## Output Schema`), keeping the earlier output;
   instances copied before then should re-copy it.
+- **Stage reviewer:** since 2026-12-15 stages 03 and 04 are reviewed by an independent
+  sub-agent (`advanced-options/.claude/agents/icm-reviewer.md`) on the session's own model,
+  and `.icm-runner.py --check` accepts the saved output without an API call. The API run is
+  an optional backup for those two stages and remains the mechanism for data pipelines.
+  Staulks, FITCH, compressible-pipe-flow, Send_It and SQL-Tables use this setup.
 - **`.gitignore` before the first commit:** the instructions, both templates' Version
   Control sections, the Templates and top-level READMEs, and the deck (Getting Started
   step 5; Organizational Memory code block) all give the same sequence — `git init` →

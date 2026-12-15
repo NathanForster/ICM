@@ -42,7 +42,7 @@ is unaccounted for. Rows marked *(when present)* exist only if the project creat
 | `docs/` *(when present)* | Authored deliverables — see **Deliverable library**; `docs/status/` holds living trackers, `docs/output/` generated artifacts (gitignored except its README) | Per file, per `docs/DELIVERABLES.md` (default `documentation/`) |
 | `reference/` *(when present)* | Third-party material the project depends on but does not author — see **Deliverable library** | `documentation/` (manifest upkeep) |
 | Root `ICM.md`, `CONTEXT.md`, `README.md`, `.gitignore` | Project-level framework files | Edited only when the project's shape changes |
-| Root scripts / config *(advanced overlay)* — `.icm-runner.py`, `run_*.sh`, `check_requirements.py`, `CLAUDE.md`, `DOCSET.json` | Pipeline runner and build config — invoked by workspaces, not routed | `source-development/` (runner, stage scripts), `requirements/` (`check_requirements.py`), `documentation/` (`DOCSET.json`) |
+| Root scripts / config *(advanced overlay)* — `.icm-runner.py`, `run_*.sh`, `check_requirements.py`, `CLAUDE.md`, `.claude/agents/icm-reviewer.md`, `DOCSET.json` | Pipeline runner, stage reviewer and build config — invoked by workspaces, not routed | `source-development/` (runner, stage scripts), `requirements/` (`check_requirements.py`), `documentation/` (`DOCSET.json`) |
 
 Always load local CONTEXT.md files (where present) before execution.
 

@@ -32,6 +32,7 @@ Ask which template to use. Templates are folder names within the `Templates/` fo
 Then ask the user if they would like the **advanced version** of the ICM. Explain what it adds before they answer:
 
 - a stage-gated pipeline runner (`.icm-runner.py`, `run_data_pipeline.sh`, `run_source_dev.sh`) with human review pauses between stages
+- an independent sub-agent (`.claude/agents/icm-reviewer.md`) that reviews each requirement's brief before coding and its evidence before commit, without an API key
 - a `CLAUDE.md` context proxy enforcing a mandatory implementation → validation sequence per requirement
 - stricter global constraints (`ICM.md`) covering output formatting, code standards, and hallucination guardrails
 
@@ -47,6 +48,9 @@ overlay is additive; the base template stays authoritative for structure. Concre
   not have. Merge the overlay's §1–4 (objective, pipeline topology, stage matrix, gate
   policy) in as a "Pipeline blueprint" part, with stage names replaced by the project's
   real stages.
+- **Stage reviewer:** copy `.claude/agents/icm-reviewer.md` to the same path in the
+  instance. Adjust its register path and *Limits* if the project differs, and make sure
+  `.gitignore` does not exclude `.claude/agents/`.
 - **Scripts and config at the instance root:** `.icm-runner.py`, `run_data_pipeline.sh`,
   `run_source_dev.sh`, `check_requirements.py`, `CLAUDE.md`, plus `DOCSET.json` if the
   PDF set is selected. Copy them verbatim, then: edit `run_data_pipeline.sh`'s per-stage
@@ -68,21 +72,24 @@ overlay is additive; the base template stays authoritative for structure. Concre
   `03-implementation → 04-validation` pair driven by `run_source_dev.sh`. Do not repoint
   `run_data_pipeline.sh` at those two folders — `run_source_dev.sh` already drives them,
   with the correct `--input`/`--artifact` selection.
-- **Runner invocation:** the runner takes `--input <brief>` (load only that brief, not
+- **Stage 03/04 reviews:** by default the `icm-reviewer` sub-agent writes the stage output
+  and `.icm-runner.py <workflows> <stage> --input <brief> --check` accepts it without an
+  API call. Do not tell the user to set up an API key for these two stages.
+- **Runner invocation (API mode — data pipelines, and the optional backup for stages
+  03/04):** the runner takes `--input <brief>` (load only that brief, not
   every brief in the folder) and `--artifact <path>` (e.g. the stage-03 output for the
-  stage-04 run). `run_source_dev.sh`, `CLAUDE.md`, and HANDOFF §4 already use them;
-  keep them when tailoring. Requirement IDs given to `run_source_dev.sh` must match the
+  stage-04 run). `run_source_dev.sh --api` uses both. Requirement IDs given to `run_source_dev.sh` must match the
   register's form exactly (`REQ-01` if it zero-pads); tell the user so in HANDOFF §4.
-- **Stage-run context is only Layers 0/1/1a/2 plus the stage files.** The runner does not
+- **In API mode, stage context is only Layers 0/1/1a/2 plus the stage files.** The runner does not
   load `standards/`, the register, or `state/`. Anything a stage must consider from those
   goes into the brief; the sys-eng stage contracts are already worded that way — keep
   them so.
 - **The runner enforces the stage contract.** It refuses to run a stage that has no
-  `CONTEXT.md`, and rejects a reply that lacks any `##` heading listed in the code block
+  `CONTEXT.md`, and rejects an output that lacks any `##` heading listed in the code block
   under the contract's `## Output Schema`. Write each new contract with that block: list
   the always-required headings literally, use `[placeholders]` for variable ones, and
-  start an optional section's body with `[Optional`. Without the block, only empty,
-  refused and cut-off replies are caught.
+  start an optional section's body with `[Optional`. Without the block, `--check`
+  can only catch a missing, empty or outdated output, or one for another requirement.
 
 The overlay is designed around the sys-eng template but works with the generic one:
 the source-development pair (`03-implementation`/`04-validation`) simply lives under
@@ -310,7 +317,7 @@ comments; (b) **inline "(advanced) / (base)" alternative pairs** everywhere else
 HANDOFF §7). When generating a **base** instance: delete the HANDOFF block, and in every
 inline pair keep only the base alternative — rewrite the sentence so it no longer
 mentions the script, or states plainly "there is no `<script>` in this project". Then
-grep the instance for `icm-runner|check_requirements|run_source_dev` and confirm every
+grep the instance for `icm-runner|icm-reviewer|check_requirements|run_source_dev` and confirm every
 surviving hit is a *negation*, not an instruction. When generating an **advanced**
 instance, keep the advanced alternative in each pair (drop the "(base)" clause) and keep
 the HANDOFF §4 block with its fence comments removed. The generic template has no such

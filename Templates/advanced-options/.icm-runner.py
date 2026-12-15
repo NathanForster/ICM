@@ -40,10 +40,16 @@ Existing shell variables are not overwritten.
 USAGE
 -----
     python .icm-runner.py <workspace_root> <stage_folder_name>
+    python .icm-runner.py <workspace_root> <stage_folder_name> --input <brief> --check
+
+``--check`` contacts no LLM and needs no key. It checks the ``output_<stage>.md``
+that is already in the stage folder, which is how a review written by an
+independent agent (``.claude/agents/icm-reviewer.md``) is accepted.
 
 EXAMPLES
 --------
-    python .icm-runner.py source-development/workflows 03-implementation
+    python .icm-runner.py source-development/workflows 03-implementation \\
+        --input input_REQ-42_implementation.md --check
     python .icm-runner.py data-pipeline/workflows      01-ingest
 
 FAILURES
@@ -54,6 +60,9 @@ The run exits with code 1, and leaves any existing output file untouched, when:
 - the reply is empty, refused, or cut off;
 - the reply lacks a ``##`` section listed in the contract's ``## Output Schema``
   code block, or never mentions the requirement its ``--input`` brief is for.
+
+``--check`` fails for the first and last of these reasons, and also when the saved
+output is missing, empty, or older than the brief.
 """
 import os
 import re
@@ -222,7 +231,7 @@ def _chunk_file_by_tokens(
 # ---------------------------------------------------------------------------
 
 class StageError(Exception):
-    """The stage could not be completed; no output was written."""
+    """The stage could not be completed, or its output is not usable."""
 
 
 def _check_reply(text: str, stop_reason, finished: tuple) -> str:
@@ -259,17 +268,53 @@ def _required_sections(contract: str) -> list:
 
 
 def _check_contract(result: str, contract: str, named_inputs) -> None:
-    """Raise StageError if *result* does not satisfy the stage contract."""
+    """Raise StageError if *result* does not satisfy the stage contract.
+
+    The requirement is read from the brief's file name: ``REQ-42`` or, with a
+    group prefix, ``REQ-NF-01``.
+    """
     missing = [h for h in _required_sections(contract)
                if not re.search(rf"^{re.escape(h)}(?!\w)", result, re.M | re.I)]
     if missing:
         start = " ".join(result.split())[:200]
-        raise StageError(f"the reply is missing required sections: {', '.join(missing)}.\n"
-                         f"  Reply began: {start}")
+        raise StageError(f"the output is missing required sections: {', '.join(missing)}.\n"
+                         f"  It began: {start}")
     for fname in named_inputs or []:
-        m = re.search(r"req[-_]?0*(\d+)", fname, re.I)
-        if m and not re.search(rf"req[-_ ]?0*{m.group(1)}(?!\d)", result, re.I):
-            raise StageError(f"the reply never mentions REQ-{m.group(1)}.")
+        m = re.search(r"req[-_]?(?:([a-z]+)[-_])?0*(\d+)", fname, re.I)
+        if not m:
+            continue
+        group, number = m.groups()
+        prefix = rf"{group}[-_ ]?" if group else ""
+        if not re.search(rf"req[-_ ]?{prefix}0*{number}(?!\d)", result, re.I):
+            name = f"REQ-{group}-{number}" if group else f"REQ-{number}"
+            raise StageError(f"the output never mentions {name}.")
+
+
+def check_saved_output(workspace_root: str, stage_folder_name: str, only_inputs=None) -> None:
+    """Check the output already saved in a stage folder. Contacts no LLM.
+
+    Raises :class:`StageError` when the stage has no contract, a named brief or
+    the output is missing or empty, the output is older than a named brief, or
+    the output does not satisfy the contract.
+    """
+    stage_path = Path(workspace_root) / stage_folder_name
+    output_path = stage_path / f"output_{stage_folder_name}.md"
+    briefs = [stage_path / name for name in only_inputs or []]
+    texts = {}
+    for path in (stage_path / "CONTEXT.md", *briefs, output_path):
+        try:
+            texts[path] = path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError) as exc:
+            raise StageError(f"could not read {path}: {exc}") from exc
+        if not texts[path]:
+            raise StageError(f"{path} is empty.")
+
+    for brief in briefs:
+        if brief.stat().st_mtime > output_path.stat().st_mtime:
+            raise StageError(f"{output_path.name} is older than {brief.name}. "
+                             "Have the current brief reviewed.")
+    _check_contract(texts[output_path], texts[stage_path / "CONTEXT.md"], only_inputs)
+    print(f"[ICM] Check OK : {output_path}")
 
 
 # ---------------------------------------------------------------------------
@@ -566,13 +611,15 @@ def execute_icm_stage(
 
 def _usage() -> None:
     print("Usage: python .icm-runner.py <workspace_root> <stage_folder_name> "
-          "[--input <file>]... [--artifact <path>]...")
+          "[--input <file>]... [--artifact <path>]... [--check]")
     print("")
     print("  --input <file>     load ONLY the named file(s) from the stage folder as")
     print("                     Layer 4 (default: every file whose name contains")
     print("                     'input' or 'artifact'). Repeatable.")
     print("  --artifact <path>  also load <path> (relative to CWD) as a Layer 4")
     print("                     artifact, e.g. the previous stage's output. Repeatable.")
+    print("  --check            contact no LLM: check the output file already saved in")
+    print("                     the stage folder, e.g. by a reviewing agent.")
     print("")
     print("Examples:")
     print("  python .icm-runner.py data-pipeline/workflows      01-ingest")
@@ -589,7 +636,7 @@ if __name__ == "__main__":
         _usage()
         sys.exit(1)
     ws, stage = argv[0], argv[1]
-    only, extra = None, []
+    only, extra, check = None, [], False
     i = 2
     while i < len(argv):
         if argv[i] == "--input" and i + 1 < len(argv):
@@ -598,10 +645,20 @@ if __name__ == "__main__":
         elif argv[i] == "--artifact" and i + 1 < len(argv):
             extra.append(argv[i + 1])
             i += 2
+        elif argv[i] == "--check":
+            check = True
+            i += 1
         else:
             print(f"ERROR: unrecognised argument: {argv[i]}")
             _usage()
             sys.exit(1)
+    if check:
+        try:
+            check_saved_output(ws, stage, only)
+        except StageError as exc:
+            print(f"ERROR: saved output not accepted: {exc}", file=sys.stderr)
+            sys.exit(1)
+        sys.exit(0)
     try:
         execute_icm_stage(ws, stage, only_inputs=only, extra_artifacts=extra)
     except StageError as exc:

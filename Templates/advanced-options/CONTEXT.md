@@ -88,13 +88,14 @@ This pipeline enforces a **strict gate pattern** between stages.
 
 1. When a stage completes, the pipeline runner (`run_data_pipeline.sh` for a
    stage sequence, `run_source_dev.sh <REQ-ID>` for the source-development pair)
-   pauses automatically.
+   pauses automatically. The outputs of stages 03 and 04 are written by the
+   independent `icm-reviewer` sub-agent and checked with `.icm-runner.py --check`.
 2. A human operator inspects the output file in that stage's folder.
 3. The operator may edit the output directly to correct errors or adjust scope.
 4. On confirmation, the next stage consumes the (possibly edited) output — in a
    data pipeline `run_data_pipeline.sh` promotes it to become the immutable
    `input_*.md` of the next stage; in the source-development pair
-   `run_source_dev.sh` passes the stage-03 output to stage 04 via `--artifact`.
+   the stage-04 reviewer reads the saved stage-03 output.
    Either way the boundary is a file on disk, preventing hallucinated drift across
    stages. *(Rewrite this step to describe only the mechanism your project uses.)*
 

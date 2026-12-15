@@ -25,8 +25,8 @@ Each stage folder contains:
 
 | File | Role |
 |------|------|
-| `CONTEXT.md` | The **stage contract** — what this stage does, its required input and output schema. Loaded as Layer 2 by the advanced overlay's `.icm-runner.py`, which rejects a reply that lacks a `##` section listed in the `## Output Schema` code block. |
+| `CONTEXT.md` | The **stage contract** — what this stage does, its required input and output schema. In advanced instances the `icm-reviewer` agent works from it, and `.icm-runner.py` rejects an output that lacks a `##` section listed in the `## Output Schema` code block. |
 | `input_<REQ-ID>_<stage>.md` | Input brief written by the agent/human before the stage runs |
-| `output_<stage-folder>.md` | Stage output *(produced by `.icm-runner.py` in advanced instances; written manually in base instances)* |
+| `output_<stage-folder>.md` | Stage output *(advanced instances: written by the `icm-reviewer` agent, checked with `.icm-runner.py --check`; base instances: written manually)* |
 
 Keep completed artifacts in the stage folder — they are the audit trail.

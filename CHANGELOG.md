@@ -6,6 +6,16 @@ record the template version they were created from (see
 
 ## 2026-12
 
+- **Stages 03 and 04 are reviewed by an independent sub-agent by default** — new
+  `advanced-options/.claude/agents/icm-reviewer.md`. The reviewer gets only the stage and the
+  brief's file name, works from the stage contract, checks the brief's claims against the
+  repository, and writes the stage output. It runs on the session's own model; no API key is
+  needed. `CLAUDE.md`, `run_source_dev.sh` and the sys-eng files describe it.
+- **Runner `--check`** — checks the output already saved in a stage folder (required
+  sections, requirement ID, not older than the brief) without an API call. The run without
+  `--check` is unchanged; `run_source_dev.sh <REQ-ID> --api` still uses it.
+- **Grouped requirement IDs** — the runner's requirement check now also covers names such as
+  `input_REQ-NF-01_implementation.md`, which it used to skip.
 - **Runner rejects unusable replies** (`advanced-options/.icm-runner.py`) — it used to save
   whatever came back and report the stage complete, so a cut-off, refused, empty or
   off-topic reply replaced a good output unnoticed. It now checks the stop reason, the

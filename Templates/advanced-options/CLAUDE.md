@@ -30,11 +30,15 @@ When implementing any **Baselined** requirement, you MUST follow this sequence.
    named `input_<REQ-ID>_implementation.md`.
    Include: design summary, files to be modified, key functions/classes, constraints.
 
-2. **Run stage 03** (name the brief so earlier requirements' briefs are not loaded):
+2. **Stage 03 review** — start an independent sub-agent, `icm-reviewer`
+   (`.claude/agents/icm-reviewer.md`), and give it only the stage and the brief's file name:
+   `03-implementation`, `input_<REQ-ID>_implementation.md`.
+   It writes `output_03-implementation.md`. Then check that file (no API call):
    ```
    python .icm-runner.py source-development/workflows 03-implementation \
-       --input input_<REQ-ID>_implementation.md
+       --input input_<REQ-ID>_implementation.md --check
    ```
+   If it reports gaps, fix the brief and have it reviewed again before coding.
 
 3. **Write the code** in `src/`.
    Run lint and a smoke test before proceeding.
@@ -43,12 +47,14 @@ When implementing any **Baselined** requirement, you MUST follow this sequence.
    named `input_<REQ-ID>_validation.md`.
    Include: lint result, logic review, edge cases tested, test results, overall PASS/FAIL.
 
-5. **Run stage 04** (the validation contract checks against the stage-03 output, so pass it):
+5. **Stage 04 review** — start `icm-reviewer` again, with `04-validation` and
+   `input_<REQ-ID>_validation.md`. It also reads the stage 03 output and writes
+   `output_04-validation.md`. Then check that file:
    ```
    python .icm-runner.py source-development/workflows 04-validation \
-       --input input_<REQ-ID>_validation.md \
-       --artifact source-development/workflows/03-implementation/output_03-implementation.md
+       --input input_<REQ-ID>_validation.md --check
    ```
+   If the evidence is insufficient, close the gaps and have it reviewed again.
 
 6. **Update the requirements register** — change Status from `Baselined` to `Implemented`.
    Update the Trace column with the source file(s).
@@ -57,6 +63,17 @@ When implementing any **Baselined** requirement, you MUST follow this sequence.
 
 **Shortcut:** Use `bash run_source_dev.sh <REQ-ID>` to be guided through steps 1–5
 with automatic pauses for human review between each stage.
+
+### Who reviews stages 03 and 04
+
+An independent sub-agent on this session's own model. Do not give it your opinion of the
+brief, and do not write a stage output yourself. In a tool without sub-agents, use a
+separate new session with `.claude/agents/icm-reviewer.md` as its instructions.
+
+Optional backup, only with a provider key: the same commands without `--check` send the
+stage to an LLM API instead (for stage 04 also pass
+`--artifact source-development/workflows/03-implementation/output_03-implementation.md`).
+`bash run_source_dev.sh <REQ-ID> --api` does this for both stages.
 
 ### Backfill policy
 
@@ -82,4 +99,5 @@ entry points (all relative to the project root):
 
 - **Data pipeline (ingest → transform → validate → load):** `bash run_data_pipeline.sh`
 - **Source-development pipeline (per requirement):**        `bash run_source_dev.sh <REQ-ID>`
-- **Isolated single stage:**                                `python .icm-runner.py <workspace/workflows> <stage> [--input <brief>] [--artifact <path>]`
+- **Check a saved stage 03/04 review:**                     `python .icm-runner.py source-development/workflows <stage> --input <brief> --check`
+- **Isolated single stage through an LLM API (optional):**  `python .icm-runner.py <workspace/workflows> <stage> [--input <brief>] [--artifact <path>]`

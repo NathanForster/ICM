@@ -6,7 +6,10 @@
 # the required artifact before the next stage runs.
 #
 # Usage:
-#   bash run_source_dev.sh <REQ-ID>
+#   bash run_source_dev.sh <REQ-ID> [--api]
+#
+# Stages 03 and 04 are reviewed by an independent agent, and this script checks
+# the result. --api has the runner send them to an LLM API instead (needs a key).
 #
 # Example:
 #   bash run_source_dev.sh REQ-42
@@ -16,10 +19,10 @@
 #
 # Steps guided by this script:
 #   1. Check / create the implementation brief  (03-implementation)
-#   2. Run stage 03-implementation
+#   2. Stage 03-implementation: independent review of the brief
 #   3. Pause — write the code in src/
 #   4. Check / create the validation brief      (04-validation)
-#   5. Run stage 04-validation
+#   5. Stage 04-validation: independent review of the evidence
 #   6. Remind you to update the register and commit
 #
 # See CLAUDE.md § MANDATORY SOURCE-DEVELOPMENT PIPELINE for the full process.
@@ -27,9 +30,10 @@
 set -e
 
 REQ_ID="${1:-}"
+MODE="${2:-}"
 
-if [ -z "$REQ_ID" ]; then
-    echo "Usage: bash run_source_dev.sh <REQ-ID>"
+if [ -z "$REQ_ID" ] || { [ -n "$MODE" ] && [ "$MODE" != "--api" ]; }; then
+    echo "Usage: bash run_source_dev.sh <REQ-ID> [--api]"
     echo "  e.g. bash run_source_dev.sh REQ-42"
     exit 1
 fi
@@ -74,6 +78,28 @@ pause() {
 fail() {
     echo -e "${RED}[ERROR] $1${NC}"
     exit 1
+}
+
+review_stage() {
+    # review_stage <stage> <brief> [extra runner arguments for --api]
+    # Default: an independent agent writes the output, then the runner checks it
+    # without an API call. With --api the runner has an LLM API write it instead.
+    local stage="$1" brief="$2"
+    shift 2
+    if [ "$MODE" = "--api" ]; then
+        "$PYTHON" "$RUNNER_SCRIPT" "source-development/workflows" "$stage" \
+            --input "$brief" "$@"
+        return
+    fi
+    echo "  Have an independent agent review the brief. Ask your coding agent:"
+    echo ""
+    echo "    Use the icm-reviewer agent for stage ${stage}, brief ${brief}."
+    echo ""
+    echo "  Its instructions are in .claude/agents/icm-reviewer.md. It writes"
+    echo "  source-development/workflows/${stage}/output_${stage}.md."
+    pause "Wait for the review to finish."
+    "$PYTHON" "$RUNNER_SCRIPT" "source-development/workflows" "$stage" \
+        --input "$brief" --check
 }
 
 echo ""
@@ -125,13 +151,12 @@ fi
 
 echo -e "  Found: ${IMPL_INPUT}"
 
-# ── Step 2: Run stage 03-implementation ──────────────────────────────────────
+# ── Step 2: Stage 03-implementation review ───────────────────────────────────
 echo ""
-echo -e "${GREEN}[2/5] Running: source-development/workflows/03-implementation...${NC}"
-"$PYTHON" "$RUNNER_SCRIPT" "source-development/workflows" "03-implementation" \
-    --input "$(basename "$IMPL_INPUT")"
+echo -e "${GREEN}[2/5] Stage 03-implementation review${NC}"
+review_stage "03-implementation" "$(basename "$IMPL_INPUT")"
 
-pause "Stage 03 complete. Review output_03-implementation.md if needed."
+pause "Stage 03 complete. Read output_03-implementation.md and resolve any gaps before coding."
 
 # ── Step 3: Write the code ───────────────────────────────────────────────────
 echo ""
@@ -171,14 +196,13 @@ fi
 
 echo -e "  Found: ${VAL_INPUT}"
 
-# ── Step 5: Run stage 04-validation ──────────────────────────────────────────
+# ── Step 5: Stage 04-validation review ───────────────────────────────────────
 echo ""
-echo -e "${GREEN}[5/5] Running: source-development/workflows/04-validation...${NC}"
-"$PYTHON" "$RUNNER_SCRIPT" "source-development/workflows" "04-validation" \
-    --input "$(basename "$VAL_INPUT")" \
+echo -e "${GREEN}[5/5] Stage 04-validation review${NC}"
+review_stage "04-validation" "$(basename "$VAL_INPUT")" \
     --artifact "${IMPL_DIR}/output_03-implementation.md"
 
-pause "Stage 04 complete. Review output_04-validation.md if needed."
+pause "Stage 04 complete. Read output_04-validation.md and resolve any gaps before committing."
 
 # ── Done ─────────────────────────────────────────────────────────────────────
 echo ""

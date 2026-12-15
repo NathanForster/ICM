@@ -12,7 +12,7 @@ This repository operates under the Interpretable Context Methodology (ICM). All 
 ---
 
 ## 1. CORE OPERATIONAL PRINCIPLES
-*   **Context Isolation (stage runs):** When executing as a pipeline stage via `.icm-runner.py`, never read or infer files outside the stage folder and the context layers the runner supplies (root `ICM.md`/`CONTEXT.md`, any intermediate workspace `ICM.md`/`CONTEXT.md`, and the stage `CONTEXT.md`). Interactive sessions that write briefs, code, or docs are governed by the base template's normal routing rules, not by this restriction.
+*   **Context Isolation (stage runs):** When executing as a pipeline stage via `.icm-runner.py`, never read or infer files outside the stage folder and the context layers the runner supplies (root `ICM.md`/`CONTEXT.md`, any intermediate workspace `ICM.md`/`CONTEXT.md`, and the stage `CONTEXT.md`). Interactive sessions that write briefs, code, or docs are governed by the base template's normal routing rules, not by this restriction. The independent reviewer of stages 03 and 04 loads the same layers and may also read the rest of the repository to check the brief's claims.
 *   **Plain-Text State Preservation:** All intermediate states, pipeline data, and handoffs must be written to disk as clean Markdown (`.md`), Plain Text (`.txt`), or structural JSON data.
 *   **Deterministic Output:** Adhere strictly to the layout schema defined in the active Stage Contract. Do not invent or skip fields.
 

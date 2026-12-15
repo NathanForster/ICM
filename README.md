@@ -57,7 +57,8 @@ project instances are meant to live in their *own* repositories, not here.
     (requirements, standards, risk-management, compliance, verification-validation, decision
     logs).
   - `advanced-options/` — an optional overlay that adds a stage-gated pipeline runner with
-    human review pauses, a `CLAUDE.md` context proxy enforcing an implementation → validation
+    human review pauses, an independent sub-agent that reviews each requirement's brief and
+    evidence without an API key, a `CLAUDE.md` context proxy enforcing an implementation → validation
     sequence per requirement, and stricter global constraints.
 - **`Examples/`** — worked project instances showing what a generated ICM repository looks
   like after real work has flowed through it (requirements, briefs, code, evidence, handoff).
