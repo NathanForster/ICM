@@ -46,6 +46,18 @@ Recommended for:
 
 ---
 
+## demo-simple/
+
+A one-minute demonstration template for presentations and first-time walkthroughs. It
+is offered as the third option in the template question of
+`AI_PROJECT_CREATION_INSTRUCTIONS.md`; choosing it hands off to its own short setup
+(`demo-simple/SETUP.md`, a few questions, each with a default). It generates a small
+project with a requirements register, backlog, implementation and validation briefs,
+`src/`, and a session handoff. Its `README.md` lists example projects and a presenter
+run sheet. Not intended for real projects.
+
+---
+
 # Recommended Folder Structure
 
 This repository is a templates library. Generated project instances should live separately, outside this repository.
@@ -60,7 +72,8 @@ A `.ai/` parent directory is recommended for all of these folders. The name sign
 │       ├── AI_PROJECT_CREATION_INSTRUCTIONS.md
 │       ├── generic-agent-oriented-ICM/
 │       ├── systems-engineering-ICM/
-│       └── advanced-options/
+│       ├── advanced-options/
+│       └── demo-simple/          ← one-minute demo setup (own SETUP.md)
 │
 ├── SE-Deliverables/              ← optional companion: deliverable definitions
 │                                    (DoD DIDs, manual templates, UAT artifacts)

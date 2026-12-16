@@ -23,6 +23,10 @@ this one under `.ai/`. See [README.md](README.md).
 - **Two base templates:** `generic-agent-oriented-ICM/` and `systems-engineering-ICM/`,
   plus the `advanced-options/` overlay (stage-gated pipeline runner, CLAUDE.md context
   proxy, stricter global constraints).
+- **Demo template:** `Templates/demo-simple/` (2026-12) is a one-minute setup for
+  presentations, with its own `SETUP.md` (at most four questions), five example projects,
+  and a presenter run sheet in its README. It is the third option in the creation
+  instructions' template question, which hands off to `SETUP.md` when chosen.
 - **Companion repository:** the DoD DIDs library (18 pairs) was separated into
   [SE-Deliverables](https://github.com/NathanForster/SE-Deliverables) (`.ai/SE-Deliverables/`)
   in 2026-07 so ICM stays a pure orchestration methodology. ICM references it from both

@@ -1,0 +1,23 @@
+# Credentials (commit only a placeholder example such as .env.example)
+.env
+*.key
+*.pem
+secrets.*
+
+# Build / generated output
+dist/
+build/
+
+# IDE / local state
+*.local.json
+.DS_Store
+*.user
+Thumbs.db
+
+# Editor backups
+*.bak
+*~
+*.swp
+
+# Stack-specific
+{{STACK_GITIGNORE}}

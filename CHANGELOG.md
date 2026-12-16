@@ -6,6 +6,15 @@ record the template version they were created from (see
 
 ## 2026-12
 
+- **New `Templates/demo-simple/` template** for presentations and first-time
+  walkthroughs. Its own `SETUP.md` asks at most four questions (example project or your
+  own, purpose, language, features), each with a default, and generates a small
+  systems-engineering-shaped project: `requirements/` (register and backlog),
+  `source-development/` (03-implementation and 04-validation briefs with stage contracts,
+  and a human approval gate before coding), `src/`, and `state/HANDOFF.md`. Its README
+  lists five example projects and a presenter run sheet. It is the third option in the
+  template question of `AI_PROJECT_CREATION_INSTRUCTIONS.md`, which hands off to
+  `SETUP.md` when it is chosen; `SETUP.md` can also be used directly.
 - **Stages 03 and 04 are reviewed by an independent sub-agent by default** — new
   `advanced-options/.claude/agents/icm-reviewer.md`. The reviewer gets only the stage and the
   brief's file name, works from the stage contract, checks the brief's claims against the

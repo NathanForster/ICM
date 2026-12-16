@@ -24,12 +24,20 @@ project name exactly as the user gives it, used verbatim in file names — e.g. 
 `bench-thermal-logger` → `docs/SRS-bench-thermal-logger.md`. Do not abbreviate it in
 file names (an abbreviation may be coined *inside* documents for prose).
 
-Ask which template to use. Templates are folder names within the `Templates/` folder that end in `-ICM`:
+Ask which template to use. Offer these three options (folders within `Templates/`):
 
 - `generic-agent-oriented-ICM/` — general-purpose structure for content, software, business operations, and documentation work
 - `systems-engineering-ICM/` — engineering-intensive structure for validation- and governance-heavy work (requirements, standards, risk management, compliance, V&V, decision logs)
+- `demo-simple/` — a one-minute demonstration project for presentations and first
+  looks: requirements register, backlog, implementation and validation briefs, and a
+  handoff. Not for real projects
 
-Then ask the user if they would like the **advanced version** of the ICM. Explain what it adds before they answer:
+**If the user picks `demo-simple/`, stop following this file.** Follow
+`demo-simple/SETUP.md` from its Step 1 instead; the template question is already
+answered, so do not ask it again. Skip everything else in this file: the advanced
+version, the interview, deliverables, and its generation rules.
+
+For either of the other two templates, ask the user next if they would like the **advanced version** of the ICM. Explain what it adds before they answer:
 
 - a stage-gated pipeline runner (`.icm-runner.py`, `run_data_pipeline.sh`, `run_source_dev.sh`) with human review pauses between stages
 - an independent sub-agent (`.claude/agents/icm-reviewer.md`) that reviews each requirement's brief before coding and its evidence before commit, without an API key

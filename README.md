@@ -60,6 +60,10 @@ project instances are meant to live in their *own* repositories, not here.
     human review pauses, an independent sub-agent that reviews each requirement's brief and
     evidence without an API key, a `CLAUDE.md` context proxy enforcing an implementation → validation
     sequence per requirement, and stricter global constraints.
+  - `demo-simple/` — a one-minute demonstration template for presentations: an agent asks
+    at most four questions, then generates a small project with a requirements register,
+    backlog, implementation and validation briefs, and a session handoff. Its README
+    lists example projects and a presenter run sheet.
 - **`Examples/`** — worked project instances showing what a generated ICM repository looks
   like after real work has flowed through it (requirements, briefs, code, evidence, handoff).
 - **`Interpretable_Context_Methodology_(ICM).pdf` / `.pptx`** — a full walkthrough of the
@@ -83,6 +87,10 @@ clone it alongside ICM.
    memory — and **review the generated `.gitignore` before the first commit** (credentials,
    virtual environments, build output, IDE files). Anything committed once stays in the
    history even after it is ignored.
+
+**Just want to see it work?** Point an agent at the same instructions file and choose
+`demo-simple` when it asks which template to use. It then asks a few quick questions
+and generates a small demo project in about a minute.
 
 ## Provenance and status
 
