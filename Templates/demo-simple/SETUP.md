@@ -85,7 +85,10 @@ backlog:   | 1 | <the feature in a few words> | REQ-01 | ❌ | Write implementat
 - `{{NF_REQUIREMENT}}`: `The tool shall use only the Python 3 standard library.`
 - `{{TEST_COMMAND}}`: `python -m unittest discover -s src/tests -v`
 - `{{STACK_GITIGNORE}}`: `.venv/`, `__pycache__/` and `*.pyc`, one per line
-- Toolchain check: `python --version`. If only `py` works, use `py` in the test command.
+- Toolchain check: `python --version`, then `py --version`. Use whichever works in the
+  test command. If neither works, Python may still be installed off PATH (for example,
+  bundled with Spyder or Anaconda). Ask the operator for the path to `python.exe` and
+  put the full, quoted path in the test command (in PowerShell, prefix it with `&`).
 - `{{STANDARDS}}`:
   ```
   - Python 3 standard library only (REQ-NF-01).

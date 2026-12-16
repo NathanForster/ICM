@@ -70,6 +70,9 @@ will not be allowed to run.
 1. Do one full dry run with your chosen example and language, on the machine you will
    present from. This confirms the toolchain (e.g. `python --version`; for PowerShell,
    `Get-ExecutionPolicy` must allow scripts) and shows how long your agent takes.
+   If Python is installed but not on PATH (for example, it came with Spyder or
+   Anaconda), add its location to your setup prompt, e.g.
+   `Python is at C:\path\to\python.exe.`, so the agent does not stop to ask.
 2. Optionally, keep the dry-run project as a backup (rename it, e.g.
    `demo-unit-converter-backup`). If the live run is slow, switch to it.
 3. Delete the dry-run project folder so the live setup starts clean (`SETUP.md` stops if
